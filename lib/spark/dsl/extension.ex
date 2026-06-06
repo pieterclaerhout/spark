@@ -740,7 +740,14 @@ defmodule Spark.Dsl.Extension do
 
   @doc false
   def await_tasks(dsl) do
-    Task.await_many(dsl[:persist][:spark_compile_tasks] || [], :infinity)
+    # Filter to only %Task{} structs: do_async_compile/1 returns the raw pmap
+    # result (not a task) when called inside a parallel compiler context.
+    # Elixir 1.20 tightened Task.await_many/2 to require %Task{} structs only.
+    tasks =
+      (dsl[:persist][:spark_compile_tasks] || [])
+      |> Enum.filter(&match?(%Task{}, &1))
+
+    Task.await_many(tasks, :infinity)
     %{dsl | persist: Map.delete(dsl.persist, :spark_compile_tasks)}
   end
 
